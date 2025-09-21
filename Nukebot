@@ -1,0 +1,104 @@
+import discord
+from discord.ext import commands
+import asyncio
+from flask import Flask, render_template_string
+from threading import Thread
+
+# ===== Keep-Alive Flask Web Server =====
+app = Flask("")
+
+# Website just shows the bot is running
+@app.route("/")
+def home():
+    return "<h2>Bot is running!</h2>"
+
+def run():
+    app.run(host="0.0.0.0", port=8080)
+
+Thread(target=run).start()
+
+# ===== Discord Bot Setup =====
+intents = discord.Intents.default()
+bot = commands.Bot(command_prefix="!", intents=intents)
+
+# ===== Premium Members =====
+PREMIUM_MEMBERS = [1387562069242413079]  # replace with premium IDs
+
+# ===== Bot Events =====
+@bot.event
+async def on_ready():
+    print(f"✅ Logged in as {bot.user}", flush=True)
+
+    # Sync slash commands
+    async def sync_commands():
+        try:
+            synced = await bot.tree.sync()
+            print(f"✅ Synced {len(synced)} slash commands", flush=True)
+        except Exception as e:
+            print("❌ Slash command sync failed:", e, flush=True)
+
+    bot.loop.create_task(sync_commands())
+
+# ===== Slash Commands =====
+@bot.tree.command(name="hello", description="Say hello to the bot")
+async def hello(interaction: discord.Interaction):
+    await interaction.response.send_message(f"Hello {interaction.user.mention}! 👋")
+
+# Normal spam (anyone)
+@bot.tree.command(name="spam", description="Spam Multiple Times (normal)")
+async def spam(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    if not interaction.channel.permissions_for(interaction.guild.me).send_messages:
+        await interaction.followup.send("❌ I don’t have permission to send messages in this channel.", ephemeral=True)
+        return
+    for _ in range(10):
+        await interaction.channel.send("WANNA SPAM LIKE THIS JOIN THIS SERVER https://discord.gg/eb3Q7MadVe")
+        await asyncio.sleep(1)
+    await interaction.followup.send("✅ Spam complete!", ephemeral=True)
+
+# Premium spam (custom message and times)
+@bot.tree.command(name="premiumspam", description="Premium spam: choose message and number of times")
+async def premiumspam(interaction: discord.Interaction, message: str, times: int):
+    if interaction.user.id not in PREMIUM_MEMBERS:
+        await interaction.response.send_message("❌ You don't have permission to run this command.", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True)
+    if not interaction.channel.permissions_for(interaction.guild.me).send_messages:
+        await interaction.followup.send("❌ I don’t have permission to send messages in this channel.", ephemeral=True)
+        return
+    for _ in range(times):
+        await interaction.channel.send(message)
+        await asyncio.sleep(1)
+    await interaction.followup.send(f"✅ Premium spam complete! Sent {times} messages.", ephemeral=True)
+
+# Nuke command
+@bot.tree.command(name="nuke", description="Delete all channels and recreate 100 new ones")
+async def nuke(interaction: discord.Interaction):
+    await interaction.response.defer(ephemeral=True)
+    deleted = 0
+
+    # Step 1: Delete all channels
+    for channel in interaction.guild.channels:
+        if channel.permissions_for(interaction.guild.me).manage_channels:
+            try:
+                await channel.delete()
+                deleted += 1
+            except:
+                pass
+
+    # Step 2: Create 100 new channels
+    created = 0
+    for i in range(100):
+        try:
+            await interaction.guild.create_text_channel("nuked-by-blurski")
+            created += 1
+        except:
+            pass
+
+    await interaction.followup.send(
+        f"✅ Deleted {deleted} channels and created {created} new ones called `nuked-by-blurski`.",
+        ephemeral=True
+    )
+
+# ===== Run Bot =====
+bot.run("MTQxMjE0OTMzMDI2MTA1MzQ0MA.G0B_uE.myJXscj-mypqXKBj58otc0OZ6LiTRYCmNA5tn8")
